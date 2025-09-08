@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Interactive Story Builder</title>
+<style>
+body { font-family: Arial, sans-serif; background: #f0f0f0; margin:0; padding:0; }
+header { background:#333; color:white; padding:1em; text-align:center; }
+main { display:flex; gap:10px; padding:10px; }
+#editor, #story { background:white; padding:10px; border-radius:8px; flex:1; max-height:80vh; overflow:auto; }
+textarea { width:100%; height:100px; }
+button { margin:5px 0; padding:5px 10px; cursor:pointer; }
+.choice { margin-left:20px; }
+.scene { border:1px solid #ccc; margin:5px 0; padding:5px; border-radius:5px; }
+.playScene { margin:10px 0; padding:10px; border-radius:5px; background:#e0f7fa; }
+</style>
+</head>
+<body>
+
+<header>
+<h1>Interactive Story Builder</h1>
+<button onclick="switchMode()">Switch Mode</button>
+</header>
+
+<main>
+<div id="editor">
+<h2>Story Editor</h2>
+<button onclick="addScene()">Add Scene</button>
+<div id="scenes"></div>
+</div>
+
+<div id="story">
+<h2>Play Story</h2>
+<div id="playArea"></div>
+<button onclick="startStory()">Start Story</button>
+<button onclick="saveStory()">Save Story</button>
+<button onclick="loadStory()">Load Story</button>
+</div>
+</main>
+
+<script>
+// Core Data
+let scenes = [];
+let currentMode = 'edit';
+let currentPlayScene = 0;
+
+// Utilities
+function createElement(tag, attrs={}, text='') {
+  const el = document.createElement(tag);
+  for(let key in attrs) el.setAttribute(key, attrs[key]);
+  if(text) el.textContent = text;
+  return el;
+}
+
+// Scene Editor
+function addScene() {
+  const scene = {id: Date.now(), text:'New Scene', choices:[]};
+  scenes.push(scene);
+  renderScenes();
+}
+
+function renderScenes() {
+  const container = document.getElementById('scenes');
+  container.innerHTML = '';
+  scenes.forEach((scene, idx)=>{
+    const div = createElement('div',{class:'scene'});
+    const textarea = createElement('textarea');
+    textarea.value = scene.text;
+    textarea.oninput = e=>scene.text=e.target.value;
+    div.appendChild(textarea);
+
+    const choicesDiv = createElement('div');
+    scene.choices.forEach((c,i)=>{
+      const choiceInput = createElement('input');
+      choiceInput.value = c.text;
+      choiceInput.oninput = e=>c.text=e.target.value;
+      const selectNext = createElement('select');
+      scenes.forEach((s,j)=>{
+        const option = createElement('option',{value:j}, `Scene ${j+1}`);
+        if(j===c.next) option.selected = true;
+        selectNext.appendChild(option);
+      });
+      selectNext.onchange = e=>c.next = parseInt(e.target.value);
+      const removeBtn = createElement('button',{},'Remove Choice');
+      removeBtn.onclick=()=>{scene.choices.splice(i,1); renderScenes();}
+      const choiceWrapper = createElement('div',{class:'choice'});
+      choiceWrapper.appendChild(choiceInput);
+      choiceWrapper.appendChild(selectNext);
+      choiceWrapper.appendChild(removeBtn);
+      choicesDiv.appendChild(choiceWrapper);
+    });
+    div.appendChild(choicesDiv);
+
+    const addChoiceBtn = createElement('button',{},'Add Choice');
+    addChoiceBtn.onclick = ()=>{scene.choices.push({text:'New Choice', next:0}); renderScenes();}
+    div.appendChild(addChoiceBtn);
+
+    const removeSceneBtn = createElement('button',{},'Remove Scene');
+    removeSceneBtn.onclick=()=>{scenes.splice(idx,1); renderScenes();}
+    div.appendChild(removeSceneBtn);
+
+    container.appendChild(div);
+  });
+}
+
+// Play Mode
+function startStory() {
+  currentPlayScene = 0;
+  renderPlayScene();
+}
+
+function renderPlayScene() {
+  const area = document.getElementById('playArea');
+  area.innerHTML='';
+  if(scenes.length===0) { area.textContent='No scenes yet.'; return; }
+  const scene = scenes[currentPlayScene];
+  const div = createElement('div',{class:'playScene'});
+  const p = createElement('p',{},scene.text);
+  div.appendChild(p);
+  scene.choices.forEach(c=>{
+    const btn = createElement('button',{},c.text);
+    btn.onclick=()=>{currentPlayScene=c.next; renderPlayScene();}
+    div.appendChild(btn);
+  });
+  area.appendChild(div);
+}
+
+// Mode Switch (Editor / Play)
+function switchMode() {
+  const editor = document.getElementById('editor');
+  const story = document.getElementById('story');
+  if(currentMode==='edit') {
+    editor.style.display='none';
+    story.style.display='block';
+    currentMode='play';
+  } else {
+    editor.style.display='block';
+    story.style.display='block';
+    currentMode='edit';
+  }
+}
+
+// Save / Load
+function saveStory() {
+  localStorage.setItem('storyData', JSON.stringify(scenes));
+  alert('Story saved!');
+}
+
+function loadStory() {
+  const data = localStorage.getItem('storyData');
+  if(data) { scenes = JSON.parse(data); renderScenes(); alert('Story loaded!'); }
+  else alert('No saved story found.');
+}
+
+// Initial Render
+renderScenes();
+
+</script>
+</body>
+</html>
